@@ -338,6 +338,19 @@ h1 span.pop.pk { color: var(--pink); }
 .codebox b { font-size: 32px; letter-spacing: .16em; user-select: text; -webkit-user-select: text; }
 .link { font-size: 13px; color: var(--soft); word-break: break-all; margin: 0; text-align: center; user-select: text; -webkit-user-select: text; }
 #game.meW #bandB { order: 0; } #game.meW #bandW { order: 2; }
+.ainote { background: var(--paper); border-radius: 14px; padding: 10px 14px; }
+.tip a { color: inherit; }
+.rbox { background: var(--sky); border-radius: 18px; padding: 12px 14px 14px; display: grid; gap: 8px; margin-top: 6px; }
+.rhead { display: flex; align-items: center; gap: 12px; }
+.rhead canvas { width: 56px; height: 56px; flex: none; }
+.rtxt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.rtxt b { font-family: var(--font-title); font-size: 36px; line-height: .9; }
+.rtxt small { font-size: 13px; color: var(--soft); }
+#rbRange { width: 100%; accent-color: var(--pink); height: 32px; }
+.rscale { position: relative; height: 16px; margin: -6px 12px 0; font-size: 12px; color: var(--soft); font-variant-numeric: tabular-nums; }
+.rscale span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+.rrow { display: grid; grid-template-columns: 1fr 1.4fr 1fr; gap: 8px; }
+.rrow .btn { padding: 11px 6px; font-size: 15px; }
 </style>
 </head>
 <body>
@@ -424,11 +437,12 @@ h1 span.pop.pk { color: var(--pink); }
       <p class="desc" id="limDesc"></p>
     </section>
     <section class="sec">
-      <p class="lab">도움 반짝이</p>
+      <p class="lab">알려주기</p>
       <div class="seg" style="--n:2"><button data-tips="1">켜기</button><button data-tips="0">끄기</button></div>
-      <p class="desc">단수가 된 돌이나 따낼 수 있는 자리를 판에서 반짝여 알려줘요.</p>
+      <p class="desc" id="tipsDesc"></p>
     </section>
     <div class="btns">
+      <p class="desc ainote" id="aiNote" hidden></p>
       <button class="go wide" id="startBtn">시작</button>
       <button class="wide" id="resumeBtn" hidden></button>
       <button class="wide" id="onlineBtn">친구와 온라인</button>
@@ -437,7 +451,7 @@ h1 span.pop.pk { color: var(--pink); }
       <p class="lab">가족 전적</p>
       <div class="people" id="people"></div>
     </section>
-    <p class="tip">같은 자리를 두 번 누르면 돌이 놓여요.<br>게임 중 메뉴는 내 얼굴 띠를 누르면 열려요.</p>
+    <p class="tip">같은 자리를 두 번 누르면 돌이 놓여요.<br>게임 중 메뉴는 내 얼굴 띠를 누르면 열려요.<br>로봇 두뇌: <a href="https://github.com/lightvector/KataGo" target="_blank" rel="noopener">KataGo</a> (MIT) · <a href="ai/LICENSES.txt" target="_blank" rel="noopener">쓴 프로그램</a></p>
   </div>
 </div>
 
@@ -506,6 +520,7 @@ h1 span.pop.pk { color: var(--pink); }
 </div>
 <div class="ov at-bottom" id="pick" hidden></div>
 
+<script src="ai/ttobak-ai.js"></script>
 <script>
 const M = 30, C = 40;            // 여백, 칸 간격
 
@@ -1091,13 +1106,33 @@ SFX.win = () => [523, 659, 784, 1047, 1319].forEach((f, k) => tone(f, k * .11, k
 
 // ---------- 로봇 상대 ----------
 const CPU_LV = [null,
-  { name: '로봇 1단계', color: '#9BCB4A', info: '처음 배울 때 딱 좋아요' },
-  { name: '로봇 2단계', color: '#FFD54A', info: '따내기를 좋아해요' },
-  { name: '로봇 3단계', color: '#8EC9EE', info: '제법 생각하고 둬요' },
-  { name: '로봇 4단계', color: '#B69CFF', info: '잘 둬요' },
-  { name: '로봇 5단계', color: '#5E5E66', info: '아주 오래 생각해요' }];
+  { name: '간단 로봇 1단계', color: '#9BCB4A', info: '처음 배울 때 딱 좋아요' },
+  { name: '간단 로봇 2단계', color: '#FFD54A', info: '따내기를 좋아해요' },
+  { name: '간단 로봇 3단계', color: '#8EC9EE', info: '제법 생각하고 둬요' },
+  { name: '간단 로봇 4단계', color: '#B69CFF', info: '잘 둬요' },
+  { name: '간단 로봇 5단계', color: '#5E5E66', info: '아주 오래 생각해요' }];
 const CPUS = {};
 for (let k = 1; k <= 5; k++) CPUS['cpu-' + k] = { id: 'cpu-' + k, name: CPU_LV[k].name, animal: 'robot', color: CPU_LV[k].color, expr: 'smile', cpu: k };
+// 급수 로봇 (KataGo 사람 신경망): 30급 ~ 9단
+const AI_LEVELS = window.TTAI ? TTAI.LEVELS : [];
+const ROBOT_COLORS = ['#9BCB4A', '#B8D86A', '#FFD54A', '#F5A623', '#8EC9EE', '#6FA8DC', '#B69CFF', '#8E7CC3', '#5E5E66'];
+AI_LEVELS.forEach((L, k) => {
+  const f = k / Math.max(1, AI_LEVELS.length - 1);
+  CPUS[L.id] = { id: L.id, name: '로봇 ' + L.name, animal: 'robot', color: ROBOT_COLORS[Math.min(ROBOT_COLORS.length - 1, Math.floor(f * ROBOT_COLORS.length))], expr: 'smile',
+    cpu: k < 3 ? 1 : k < 8 ? 2 : k < 14 ? 3 : k < 20 ? 4 : 5, ai: L.id, rankIdx: k };
+});
+function robotInfo(k) {
+  const L = AI_LEVELS[k]; if (!L) return '';
+  if (k <= 1) return '규칙을 막 배운 사람처럼 둬요. 엉뚱한 수가 많아요';
+  if (k <= 6) return '바둑을 배우기 시작한 사람처럼 둬요';
+  if (k <= 12) return '기본 수를 아는 사람처럼 둬요';
+  if (k <= 17) return '동네 기원 사람처럼 제법 둬요';
+  if (k <= 21) return '단 바로 아래, 잘 두는 사람처럼 둬요';
+  if (k <= 25) return '유단자처럼 둬요';
+  return '아주 센 유단자처럼 둬요';
+}
+let aiBroken = false;
+const aiOn = p => !!(p && p.ai && window.TTAI && !aiBroken);
 const who = id => CPUS[id] || prof.list.find(p => p.id === id) || null;
 
 let games = (load('ttobak-games') || []).filter(g => g && typeof g.d === 'number');
@@ -1467,14 +1502,18 @@ function statusFor(c) {
   if (G.pending === c) return '무르기를 기다리는 중';
   const on = G.turn === c;
   if (!on) return G.online && c !== G.myColor && !NET.oppLive ? '연결이 끊겼어요' : '기다리는 중';
-  if (isCpu(c)) return '생각하는 중이에요…';
+  if (isCpu(c)) {
+    const P = G.players[c];
+    if (aiOn(P) && !TTAI.ready('human')) return TTAI.state.human === 'error' ? '두뇌를 못 받았어요' : `로봇 두뇌 받는 중 ${Math.round((TTAI.state.progress.human || 0) * 100)}%`;
+    return '생각하는 중이에요…';
+  }
   if (G.online && c !== G.myColor) return '친구가 생각하는 중이에요';
   if (G.preview >= 0) return '한 번 더 누르면 놓여요';
   const inf = G.info;
-  if (inf && inf.chance.size) return G.tips ? '반짝이는 곳에 두면 따낼 수 있어요!' : '따낼 수 있는 돌이 있어요';
-  if (inf && inf.danger.size) return G.tips ? '내 돌이 단수예요! 반짝이는 곳에 이어요' : '내 돌이 단수예요!';
-  if (G.passes === 1) return '상대가 쉬었어요. 나도 쉬면 집을 세요';
-  if (isSettled()) return '집 경계가 다 막혔어요. 쉬기를 눌러요';
+  if (G.tips && inf && inf.chance.size) return '반짝이는 곳에 두면 따낼 수 있어요!';
+  if (G.tips && inf && inf.danger.size) return '내 돌이 단수예요! 반짝이는 곳에 이어요';
+  if (G.passes === 1) return G.tips ? '상대가 쉬었어요. 나도 쉬면 집을 세요' : '상대가 쉬었어요';
+  if (G.tips && isSettled()) return '집 경계가 다 막혔어요. 쉬기를 눌러요';
   return G.limit ? `내 차례예요 · ${Math.max(0, Math.ceil(G.left / 1000))}초` : '내 차례예요';
 }
 function updateBands() {
@@ -1493,7 +1532,7 @@ function updateBands() {
     } else if (G.over) {
       acts.innerHTML = `<button class="mini go2" data-a="result">결과</button>`; acts.hidden = G.online && c !== G.myColor;
     } else {
-      acts.innerHTML = `<button class="mini" data-a="hint">힌트</button><button class="mini${on && settled ? ' nudge' : ''}" data-a="pass">쉬기</button>`;
+      acts.innerHTML = `${G.tips ? '<button class="mini" data-a="hint">힌트</button>' : ''}<button class="mini${on && settled && G.tips ? ' nudge' : ''}" data-a="pass">쉬기</button>`;
       acts.hidden = isCpu(c) || (G.online && c !== G.myColor);
       acts.querySelectorAll('button').forEach(b => b.disabled = !on || !!G.pending);
     }
@@ -1581,10 +1620,12 @@ function tapBoard(p) {
   if (cellPx < 24 && G.preview !== i) { zoomTo(i, Math.min(3.5, view.s * 34 / cellPx)); }
   if (G.preview !== i) {
     G.preview = i; G.hint = -1; SFX.peek(); drawGame(); updateBands();
-    const home = homeAt(i);
-    if (home === G.turn) toast(G.turn, '여긴 이미 내 집이에요. 두면 집이 줄어요', true);
-    else if (home) toast(G.turn, `여긴 ${nm(home)} 집 안이에요. 들어가도 살기 어려워요`, true);
-    else if (res.cap.length) toast(G.turn, `여기 두면 돌 ${res.cap.length}개를 따내요!`, true);
+    if (G.tips) {
+      const home = homeAt(i);
+      if (home === G.turn) toast(G.turn, '여긴 이미 내 집이에요. 두면 집이 줄어요', true);
+      else if (home) toast(G.turn, `여긴 ${nm(home)} 집 안이에요. 들어가도 살기 어려워요`, true);
+      else if (res.cap.length) toast(G.turn, `여기 두면 돌 ${res.cap.length}개를 따내요!`, true);
+    }
     return;
   }
   playAt(i);
@@ -1617,14 +1658,21 @@ async function startScoring() {
   clearTimeout(cpuTimer); refresh();
   const tok = ++scoreToken;
   if (G.online && NET.role !== 'host') { R('dead/' + NET.round).once('value').then(sn => { if (tok === scoreToken) netDead(sn.val()); }).catch(() => {}); return; }
-  const own = await AI.ownership({ b: G.b, n: G.n, ko: -1, turn: G.turn }, G.n === 9 ? 500 : G.n === 13 ? 800 : 1200);
+  let own = null, cut = .35;
+  if (window.TTAI && !aiBroken) {
+    try {
+      const r = await Promise.race([TTAI.ownership(aiState(G.turn)), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 15000))]);
+      own = r.own; cut = .3;
+    } catch (e) { own = null; }
+  }
+  if (!own) own = await AI.ownership({ b: G.b, n: G.n, ko: -1, turn: G.turn }, G.n === 9 ? 500 : G.n === 13 ? 800 : 1200);
   if (tok !== scoreToken || G.phase !== 'score') return;
   const seen = new Uint8Array(G.n * G.n);
   for (let i = 0; i < G.n * G.n; i++) {
     if (!G.b[i] || seen[i]) continue;
     const g = lgroup(G.b, i, G.n); g.stones.forEach(x => seen[x] = 1);
     const avg = g.stones.reduce((a, x) => a + own[x], 0) / g.stones.length;
-    if ((G.b[i] === 1 && avg < -.35) || (G.b[i] === 2 && avg > .35)) g.stones.forEach(x => G.dead.add(x));
+    if ((G.b[i] === 1 && avg < -cut) || (G.b[i] === 2 && avg > cut)) g.stones.forEach(x => G.dead.add(x));
   }
   G.scoreBusy = false; SFX.end(); refresh(); pushDead();
   toast(1, G.dead.size ? '죽은 돌을 흐리게 표시했어요. 틀리면 눌러서 고쳐요' : '판이 끝났어요! 네모가 각자의 집이에요', true);
@@ -1665,6 +1713,20 @@ function maybeCpu() {
     if (tok !== cpuTok || G.moves.length !== mlen) return;
     if (!ovEl.hidden || document.hidden) { cpuTimer = setTimeout(maybeCpu, 500); return; }
     const c = G.turn, lv = G.players[c].cpu;
+    if (aiOn(G.players[c])) {
+      if (G.moves.length > G.n * G.n * 2.5 || (G.passes === 1 && isSettled())) { passTurn(); return; }
+      let mv;
+      try {
+        if (!TTAI.ready('human')) { updateBands(); await TTAI.ensure('human'); if (tok !== cpuTok || G.moves.length !== mlen) return; updateBands(); }
+        mv = await TTAI.robotMove(aiState(c), G.players[c].ai);
+      } catch (e) {
+        aiBroken = true; toast(3 - c, '로봇 두뇌를 못 받아서 간단한 로봇이 대신 둬요', true);
+        cpuTimer = setTimeout(maybeCpu, 300); return;
+      }
+      if (tok !== cpuTok || G.moves.length !== mlen || G.phase !== 'play') return;
+      if (mv < 0) passTurn(); else playAt(mv);
+      return;
+    }
     // 상대가 쉬었고 집 경계가 다 막혔으면 같이 쉼
     if ((G.passes === 1 && isSettled()) || (lv <= 2 && isSettled()) || G.moves.length > G.n * G.n * 2.5) { passTurn(); return; }
     // 상대가 쉬었을 때 내가 이기고 있으면 같이 쉼
@@ -1680,10 +1742,21 @@ function maybeCpu() {
     if (mv < 0) passTurn(); else playAt(mv);
   }, 450 + Math.random() * 350);
 }
+function aiState(c) { return { b: G.b, n: G.n, pla: c, ko: G.ko, komi: G.komi, hist: G.moves, passes: G.passes }; }
 async function showHint() {
-  if (!humanTurn() || G.pending) return;
+  if (!humanTurn() || G.pending || !G.tips) return;
   const c = G.turn, mlen = G.moves.length;
   toast(c, '좋은 자리를 찾는 중…', true);
+  if (window.TTAI && !aiBroken) {
+    try {
+      const mv = await TTAI.hint(aiState(c));
+      if (G.moves.length !== mlen || G.phase !== 'play') return;
+      if (mv < 0) { toast(c, '더 둘 곳이 없어요. 쉬기를 눌러요', true); return; }
+      G.hint = mv; SFX.peek(); drawGame(); ensureVisible(mv);
+      toast(c, `${c === 1 ? '까망이' : '하양이'}: 노란 반짝이 자리 어때?`, true);
+      return;
+    } catch (e) { /* 아래 간단 힌트로 */ }
+  }
   const r = await AI.monteCarlo({ b: G.b, n: G.n, ko: G.ko, komi: G.komi, cancelled: () => G.moves.length !== mlen }, c, G.n === 9 ? 700 : 1000, isSettled());
   if (!r || G.moves.length !== mlen || G.phase !== 'play') return;
   if (r.move < 0) { toast(c, '더 둘 곳이 없어요. 쉬기를 눌러요', true); return; }
@@ -1758,7 +1831,7 @@ function renderMenuBody() {
   body.innerHTML = `
     ${scoring ? '' : `<button class="mrow" data-act="undo"><span>무르기 요청</span><small>${G.undo[c]}번 남음</small></button>`}
     <button class="mrow" data-act="sound"><span>소리</span><small>${soundOn ? '켜짐' : '꺼짐'}</small></button>
-    <button class="mrow" data-act="tips"><span>도움 반짝이</span><small>${G.tips ? '켜짐' : '꺼짐'}</small></button>
+    <button class="mrow" data-act="tips"><span>알려주기 (반짝이·안내·힌트)</span><small>${G.tips ? '켜짐' : '꺼짐'}</small></button>
     ${scoring ? '' : '<button class="mrow warn" data-act="resign"><span>기권</span><small></small></button>'}
     <button class="mrow" data-act="home"><span>처음으로</span><small></small></button>
     <button class="btn" data-act="close">닫기</button>`;
@@ -1843,7 +1916,7 @@ ovEl.addEventListener('click', e => {
   if (a === 'close') closeOv();
   else if (a === 'undo') requestUndo(menuFor);
   else if (a === 'sound') { soundOn = !soundOn; try { localStorage.setItem('ttobak-sound', soundOn ? 'on' : 'off'); } catch (_) {} if (soundOn) SFX.peek(); renderMenuBody(); }
-  else if (a === 'tips') { G.tips = !G.tips; setup.tips = G.tips; keep('ttobak-prefs', setup); renderMenuBody(); refresh(); }
+  else if (a === 'tips') { G.tips = !G.tips; setup.tips = G.tips; keep('ttobak-prefs', setup); G.hint = -1; renderMenuBody(); refresh(); }
   else if (a === 'resign' || a === 'home') { confirmAct = a; renderMenuBody(); }
   else if (a === 'back') { confirmAct = null; renderMenuBody(); }
   else if (a === 'do-resign') { const c = menuFor; closeOv(); if (G.online) R('ctl/resign').set({ r: NET.round, c }).catch(() => {}); finish({ winner: 3 - c, resign: true }); }
@@ -1907,6 +1980,7 @@ const setup = { seat: 'face', n: 9, handi: 0, limit: 0, tips: true, p1: null, p2
   if ([0, 2, 3, 4, 5].includes(s.handi)) setup.handi = s.handi;
   if ([0, 15, 30, 60].includes(s.limit)) setup.limit = s.limit;
   if (typeof s.tips === 'boolean') setup.tips = s.tips;
+  if (Number.isInteger(s.robot)) setup.robot = s.robot;
   if (typeof s.p1 === 'string') setup.p1 = s.p1;
   if (typeof s.p2 === 'string') setup.p2 = s.p2;
 })();
@@ -1928,6 +2002,8 @@ function renderSetup() {
   $('handiDesc').textContent = setup.handi ? `흑이 돌 ${setup.handi}개를 미리 놓고, 백이 먼저 둬요. 덤은 0.5집이에요. 실력 차이가 날 때 좋아요.` : '똑같이 시작해요. 흑이 먼저 두는 대신 백이 덤 6.5집을 받아요.';
   $('limDesc').textContent = setup.limit ? `한 수에 ${setup.limit}초 안에 둬야 해요. 시간이 다 되면 로봇이 대신 둬요. 메뉴를 열면 시간이 멈춰요.` : '시간 제한 없이 천천히 둬요.';
   $('seatSec').hidden = !!(CPUS[setup.p1] || CPUS[setup.p2]);
+  $('tipsDesc').textContent = setup.tips ? '단수와 따낼 자리를 반짝여 주고, 집 안에 두거나 쉴 때를 알려주고, 힌트 버튼도 보여요.' : '아무것도 알려주지 않아요. 혼자 생각해서 둬요. 게임 중 메뉴에서 다시 켤 수 있어요.';
+  renderAiNote();
   for (const c of [1, 2]) {
     const p = who(setup['p' + c]), el = $('slot' + c);
     el.innerHTML = slotHTML(c, p);
@@ -1941,6 +2017,20 @@ function renderSetup() {
   pe.innerHTML = prof.list.map(p => `<button class="person" data-pid="${esc(p.id)}" aria-label="${esc(p.name)} 전적 보기"><canvas width="120" height="120"></canvas><span>${esc(p.name)}</span></button>`).join('');
   pe.querySelectorAll('[data-pid]').forEach(b => paint(b.querySelector('canvas'), who(b.dataset.pid)));
   keep('ttobak-prefs', setup);
+}
+function renderAiNote() {
+  const el = $('aiNote'); if (!el) return;
+  const robot = [setup.p1, setup.p2].map(id => CPUS[id]).find(p => p && p.ai);
+  if (!robot || !window.TTAI) { el.hidden = true; return; }
+  const s = TTAI.state; el.hidden = false;
+  if (s.human === 'ready') el.textContent = `${robot.name} 준비 완료! 사람 기사들의 수를 배운 두뇌로 그 급수 사람처럼 둬요.`;
+  else if (s.human === 'error') el.textContent = '로봇 두뇌를 받지 못했어요. 인터넷 연결을 확인해 주세요. 그동안은 간단한 로봇이 대신 둬요.';
+  else if (s.human === 'loading') el.textContent = `로봇 두뇌 받는 중 ${Math.round((s.progress.human || 0) * 100)}% · 처음 한 번만 받아요 (약 ${TTAI.sizeMB}MB)`;
+  else el.textContent = `처음 한 번 로봇 두뇌(약 ${TTAI.sizeMB}MB)를 받아요. 와이파이에서 시작하면 좋아요.`;
+}
+if (window.TTAI) {
+  let raf = 0;
+  TTAI.onChange(() => { if (raf) return; raf = requestAnimationFrame(() => { raf = 0; if (!$('setup').hidden) renderAiNote(); if (!$('game').hidden) updateBands(); }); });
 }
 function bindSeg(attr, key, num) {
   document.querySelectorAll(`[data-${attr}]`).forEach(b => b.addEventListener('click', () => {
@@ -1962,13 +2052,39 @@ function openPick(c) {
       const other = setup['p' + (3 - c)] === p.id;
       return `<button class="mrow" data-pick="${esc(p.id)}"><span class="l"><canvas width="80" height="80" data-pf="${esc(p.id)}"></canvas><span>${esc(p.name)}</span></span><small>${cur === p.id ? '앉아 있음' : other ? `${STONE[3 - c]} 자리와 바꾸기` : ''}</small></button>`;
     }));
-  for (const p of Object.values(CPUS)) rows.push(`<button class="mrow" data-pick="${p.id}"><span class="l"><canvas width="80" height="80" data-pf="${p.id}"></canvas><span>${p.name}</span></span><small>${cur === p.id ? '앉아 있음' : CPU_LV[p.cpu].info}</small></button>`);
+  if (AI_LEVELS.length) {
+    const curK = CPUS[cur] && CPUS[cur].ai ? CPUS[cur].rankIdx : (Number.isInteger(setup.robot) ? setup.robot : 2);
+    rows.push(`<div class="rbox" id="rbox">
+      <div class="rhead"><canvas width="112" height="112" id="rbFace"></canvas><div class="rtxt"><b id="rbName"></b><small id="rbInfo"></small></div></div>
+      <input type="range" id="rbRange" min="0" max="${AI_LEVELS.length - 1}" step="1" value="${curK}" aria-label="로봇 급수">
+      <div class="rscale" aria-hidden="true">${[['30급', 0], ['15급', AI_LEVELS.findIndex(l => l.id === 'ai-15k')], ['1급', AI_LEVELS.findIndex(l => l.id === 'ai-1k')], ['9단', AI_LEVELS.length - 1]].map(([t, k]) => `<span style="left:${(k / (AI_LEVELS.length - 1) * 100).toFixed(1)}%">${t}</span>`).join('')}</div>
+      <div class="rrow"><button type="button" class="btn" data-rstep="-1">− 약하게</button><button type="button" class="btn primary" data-pick="__robot">이 로봇과 두기</button><button type="button" class="btn" data-rstep="1">세게 +</button></div>
+    </div>`);
+  } else for (const p of Object.values(CPUS)) rows.push(`<button class="mrow" data-pick="${p.id}"><span class="l"><canvas width="80" height="80" data-pf="${p.id}"></canvas><span>${p.name}</span></span><small>${cur === p.id ? '앉아 있음' : CPU_LV[p.cpu].info}</small></button>`);
   pickEl.innerHTML = `<div class="panel" role="dialog" aria-label="${STONE[c]} 자리 고르기"><h2>${STONE[c]} 자리에 누가 앉나요?</h2>${rows.join('')}<button class="btn" data-pick="__close">닫기</button></div>`;
   pickEl.querySelectorAll('[data-guest]').forEach(cn => drawFace(cn, c, 'wait', null));
   pickEl.querySelectorAll('[data-pf]').forEach(cn => drawFace(cn, c, 'wait', who(cn.dataset.pf)));
+  if ($('rbRange')) paintRobotPick();
   pickEl.hidden = false;
 }
+function paintRobotPick() {
+  const k = +$('rbRange').value, L = AI_LEVELS[k], p = CPUS[L.id];
+  $('rbName').textContent = p.name;
+  $('rbInfo').textContent = robotInfo(k);
+  drawFace($('rbFace'), pickSlot, 'eager', p);
+}
+pickEl.addEventListener('input', e => { if (e.target.id === 'rbRange') { paintRobotPick(); } });
 pickEl.addEventListener('click', e => {
+  const st = e.target.closest('[data-rstep]');
+  if (st) { const r = $('rbRange'); r.value = Math.max(0, Math.min(AI_LEVELS.length - 1, +r.value + +st.dataset.rstep)); paintRobotPick(); SFX.peek(); return; }
+  const rb = e.target.closest('[data-pick="__robot"]');
+  if (rb) {
+    const k = +$('rbRange').value, id = AI_LEVELS[k].id, key = 'p' + pickSlot, ok = 'p' + (3 - pickSlot);
+    if (CPUS[setup[ok]]) setup[ok] = null;
+    setup[key] = id; setup.robot = k; pickEl.hidden = true; SFX.peek(); renderSetup();
+    if (window.TTAI) { TTAI.ensure('small').catch(() => {}); TTAI.ensure('human').catch(() => {}); }
+    return;
+  }
   const b = e.target.closest('[data-pick]');
   if (!b) { if (e.target === pickEl) pickEl.hidden = true; return; }
   const v = b.dataset.pick, k = 'p' + pickSlot, ok = 'p' + (3 - pickSlot);
@@ -1980,8 +2096,11 @@ pickEl.addEventListener('click', e => {
 });
 $('slot1').addEventListener('click', () => openPick(1));
 $('slot2').addEventListener('click', () => openPick(2));
-$('startBtn').addEventListener('click', () => { ac(); startGame({ n: setup.n, seat: setup.seat, limit: setup.limit, handi: setup.handi, tips: setup.tips, players: { 1: setup.p1, 2: setup.p2 }, moves: [] }); });
-$('resumeBtn').addEventListener('click', () => { ac(); const s = load('ttobak-game'); if (s) startGame(s); });
+$('startBtn').addEventListener('click', () => { ac();
+  if (window.TTAI && [setup.p1, setup.p2].some(id => CPUS[id] && CPUS[id].ai)) { TTAI.ensure('small').catch(() => {}); TTAI.ensure('human').catch(() => {}); } startGame({ n: setup.n, seat: setup.seat, limit: setup.limit, handi: setup.handi, tips: setup.tips, players: { 1: setup.p1, 2: setup.p2 }, moves: [] }); });
+$('resumeBtn').addEventListener('click', () => { ac(); const s = load('ttobak-game'); if (!s) return;
+  if (window.TTAI && s.players && [s.players[1], s.players[2]].some(id => CPUS[id] && CPUS[id].ai)) { TTAI.ensure('small').catch(() => {}); TTAI.ensure('human').catch(() => {}); }
+  startGame(s); });
 
 function startGame(s) {
   G.n = [9, 13, 19].includes(s.n) ? s.n : 9;

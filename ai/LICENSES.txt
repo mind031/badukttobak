@@ -1,0 +1,16 @@
+바둑또박 로봇 두뇌에 쓴 공개 프로그램과 신경망
+
+1. KataGo 신경망 (b18c384nbt-humanv0, g170-b6c96-s175395328-d26788732)
+   https://github.com/lightvector/KataGo  — MIT License, Copyright 2025 David J Wu ("lightvector") and other authors
+   바둑또박에서는 무게를 8비트로 줄여(.ttbk) 실었어요.
+
+2. web-katrain 신경망 계산 코드 (katann.js 로 묶음)
+   https://github.com/Sir-Teo/web-katrain — MIT License, Copyright (c) 2026 Web KatRain Contributors
+
+3. TensorFlow.js 4.22.0 (tf.min.js, tf-backend-wasm)
+   https://github.com/tensorflow/tfjs — Apache License 2.0, Copyright Google LLC
+
+MIT License 전문:
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
